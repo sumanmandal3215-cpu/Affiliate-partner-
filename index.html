@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Wallet Simulator</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --text-color: #c9d1d9;
+            --accent-color: #238636;
+            --danger-color: #da3633;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+            box-sizing: border-box;
+        }
+
+        h2, h3 {
+            text-align: center;
+            color: #fff;
+            margin-top: 10px;
+        }
+
+        .user-info {
+            text-align: center;
+            font-weight: bold;
+            color: #58a6ff;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+
+        .balance-card {
+            background: linear-gradient(135deg, #1f2937, #111827);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 26px;
+            font-weight: bold;
+            color: #2ea44f;
+            border: 1px solid #30363d;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #fff;
+            transition: 0.2s;
+        }
+
+        .btn-success { background-color: var(--accent-color); margin-right: 8px; }
+        .btn-danger { background-color: var(--danger-color); }
+        .btn-primary { background-color: #2188ff; width: 100%; margin-top: 10px; font-size: 16px;}
+
+        /* Messaging Style Incoming Request Box */
+        .request-box {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .request-item {
+            background: #21262d;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #30363d;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            color: #fff;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        /* Verification Popup Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #161b22;
+            border: 2px solid #f25757;
+            padding: 25px;
+            border-radius: 12px;
+            z-index: 1000;
+            text-align: center;
+            box-shadow: 0 0 25px rgba(0,0,0,0.9);
+            width: 85%;
+            max-width: 420px;
+        }
+
+        .modal a {
+            color: #fff;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 17px;
+            display: inline-block;
+            margin: 15px 0;
+            padding: 12px 25px;
+            border-radius: 6px;
+            background: #0088cc; /* Telegram Color */
+            box-shadow: 0 4px 10px rgba(0, 136, 204, 0.4);
+            transition: 0.2s;
+        }
+
+        .modal a:hover {
+            background: #0077b3;
+        }
+
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 999;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>USDT Secure Wallet</h2>
+    <div class="user-info">User Account ID: <span id="userIdDisplay">Generating...</span></div>
+    
+    <div class="balance-card">
+        Net Balance: <span id="mainBalance">0.00</span> USDT
+    </div>
+
+    <h3>Secure Withdrawal</h3>
+    <form id="withdrawForm" onsubmit="handleWithdraw(event)">
+        <label>Select Network Protocol</label>
+        <select id="walletNetwork" required>
+            <option value="TRC20">USDT - TRC20 (Recommended)</option>
+            <option value="ERC20">USDT - ERC20</option>
+            <option value="BEP20">USDT - BEP20</option>
+        </select>
+
+        <label>Destination Wallet Address</label>
+        <input type="text" id="walletAddress" placeholder="Paste your USDT destination address" required>
+
+        <label>Amount to Withdraw (USDT)</label>
+        <input type="number" id="withdrawAmount" placeholder="0.00" min="1" step="any" required>
+
+        <button type="submit" class="btn btn-primary">Process Fast Withdrawal</button>
+    </form>
+</div>
+
+<div class="container">
+    <h3>Live Incoming Merchant Network</h3>
+    <div class="request-box" id="requestList">
+        </div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<div class="modal" id="verificationModal">
+    <h3 style="color: var(--danger-color); margin-top: 0; font-size: 22px;">Contact Admin to Unlock Process</h3>
+    <p style="font-size: 15px; line-height: 1.5; color: #fff;">
+        Your withdrawal request has been paused. You must contact the support team to unlock the system before you can withdraw your funds.
+    </p>
+    <p style="font-weight: bold; color: #8b949e;">Click below to send withdrawal details to Support Team:</p>
+    
+    <a id="telegramLink" href="#" target="_blank">✉ Contact Support Team</a>
+    
+    <button class="btn btn-danger" style="margin-top: 10px; width: 100%; background-color: #30363d; border: 1px solid #8b949e;" onclick="closeModal()">Dismiss Window</button>
+</div>
+
+<script>
+    // 1. Live Random User ID Generation
+    const randomUserId = "UID-" + Math.floor(100000 + Math.random() * 900000);
+    document.getElementById('userIdDisplay').innerText = randomUserId;
+
+    let balance = 0.00;
+    let requestIdCounter = 0;
+
+    const requestListDiv = document.getElementById('requestList');
+
+    // 2. Function to generate a dynamic random large amount
+    function getRandomAmount() {
+        const amounts = [650, 1200, 3500, 5800, 9200, 15500, 28000, 45000, 72000];
+        return amounts[Math.floor(Math.random() * amounts.length)];
+    }
+
+    // 3. Function to create and append a new message-style live request
+    function createLiveRequest() {
+        requestIdCounter++;
+        const currentAmount = getRandomAmount();
+        
+        const item = document.createElement('div');
+        item.className = 'request-item';
+        item.id = `req-${requestIdCounter}`;
+        item.innerHTML = `
+            <div>
+                <strong style="color: #58a6ff; font-size: 17px;">+${currentAmount.toLocaleString()} USDT</strong> <br>
+                <small style="color: #8b949e;">Protocol: TRC20 (Pending)</small>
+            </div>
+            <div>
+                <button class="btn btn-success" onclick="acceptDeposit(${requestIdCounter}, ${currentAmount})">Accept</button>
+                <button class="btn btn-danger" onclick="rejectDeposit(${requestIdCounter})">Reject</button>
+            </div>
+        `;
+        
+        // New messages appear at the top of the box
+        requestListDiv.insertBefore(item, requestListDiv.firstChild);
+
+        // Auto-remove old requests if there are more than 15
+        if (requestListDiv.children.length > 15) {
+            requestListDiv.removeChild(requestListDiv.lastChild);
+        }
+    }
+
+    // 4. Set interval for UNLIMITED requests (Every 3 to 5 seconds)
+    function startInfiniteRequests() {
+        for(let i=0; i<3; i++) { createLiveRequest(); }
+        setInterval(() => {
+            createLiveRequest();
+        }, Math.floor(Math.random() * (5000 - 3000 + 1)) + 3000); 
+    }
+
+    // 5. Logic for Accept Button (Adds 25% or 30% profit)
+    function acceptDeposit(id, amount) {
+        const percentages = [0.25, 0.30];
+        const chosenPercentage = percentages[Math.floor(Math.random() * percentages.length)];
+        
+        const addedAmount = amount * chosenPercentage;
+        balance += addedAmount;
+        
+        document.getElementById('mainBalance').innerText = balance.toFixed(2);
+        removeRequestElement(id);
+        alert(`Transaction Accepted! Added ${chosenPercentage * 100}% bonus.`);
+    }
+
+    // 6. Logic for Reject Button
+    function rejectDeposit(id) {
+        removeRequestElement(id);
+        alert("Transaction request rejected.");
+    }
+
+    function removeRequestElement(id) {
+        const element = document.getElementById(`req-${id}`);
+        if (element) { element.remove(); }
+    }
+
+    // 7. Instant Withdrawal Block Logic & Telegram Custom Message Generator
+    function handleWithdraw(event) {
+        event.preventDefault();
+        
+        const amount = parseFloat(document.getElementById('withdrawAmount').value);
+        const address = document.getElementById('walletAddress').value;
+        const network = document.getElementById('walletNetwork').value;
+
+        if (amount > balance) {
+            alert("Error: Insufficient balance available!");
+            return;
+        }
+
+        // ক্রিয়েট কাস্টম মেসেজ যা আপনার টেলিগ্রামে যাবে
+        const baseText = `Hello Admin, I want to unlock my withdrawal.\n\n👤 User ID: ${randomUserId}\n💰 Amount: ${amount} USDT\n🌐 Network: ${network}\n📍 Wallet: ${address}`;
+        const encodedText = encodeURIComponent(baseText);
+        
+        // টেলিগ্রাম ইউজারনেম লিঙ্কিং
+        const telegramUrl = `https://t.me/ManagerTOP007?text=${encodedText}`;
+        
+        // আপডেট পপআপ বাটন লিংক
+        document.getElementById('telegramLink').href = telegramUrl;
+
+        // ইনস্ট্যান্ট পপআপ শো করা
+        openModal();
+    }
+
+    // 8. Popup Display Functions
+    function openModal() {
+        document.getElementById('verificationModal').style.display = 'block';
+        document.getElementById('overlay').style.display = 'block';
+    }
+
+    function closeModal() {
+        document.getElementById('verificationModal').style.display = 'none';
+        document.getElementById('overlay').style.display = 'none';
+    }
+
+    // Trigger loop when app launches
+    startInfiniteRequests();
+</script>
+
+</body>
+  </html>
+  
